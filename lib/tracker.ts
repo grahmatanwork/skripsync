@@ -35,7 +35,7 @@ export const journalSchema = z.object({
   photo: z.object({path:z.string().min(1).max(200),name:z.string().min(1).max(160)}).strict().optional(),
 }).strict();
 export const recordingSchema = z.object({id:z.string().uuid(),path:z.string().min(1).max(200),name:z.string().min(1).max(160),createdAt:z.string().datetime(),size:z.number().int().min(1).max(26214400)}).strict();
-export const sessionSchema = z.object({id:z.number().int().min(1).max(50),advisor:z.string().max(80).default(''),date,material:z.string().max(2000),feedback:z.string().max(4000),followup:z.string().max(4000),prepared:z.boolean(),met:z.boolean(),followed:z.boolean(),recordings:z.array(recordingSchema).max(50).optional()}).strict();
+export const sessionSchema = z.object({id:z.number().int().min(1).max(50),advisor:z.string().max(80).default(''),date,material:z.string().max(2000),feedback:z.string().max(4000),followup:z.string().max(4000),materialHtml:z.string().max(100000).optional(),feedbackHtml:z.string().max(100000).optional(),followupHtml:z.string().max(100000).optional(),prepared:z.boolean(),met:z.boolean(),followed:z.boolean(),recordings:z.array(recordingSchema).max(50).optional()}).strict();
 export const logSchema = z.object({
   id:z.string().min(1).max(100),
   date:date.refine(value=>value!==''),
