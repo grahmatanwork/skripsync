@@ -562,3 +562,15 @@ h1,h2,h3,strong{letter-spacing:-.025em}
 
 /* Bimbingan drafts save quietly after the user pauses typing. */
 .session-autosave{order:4;display:flex;align-items:center;justify-content:flex-end;gap:6px;width:100%;min-height:18px;font-size:.72rem;font-weight:650;color:var(--muted-foreground)}.session-autosave.idle{display:none}.session-autosave.saving,.session-autosave.pending{color:#66855f}.session-autosave.saved{color:#43785a}.session-autosave.error{color:#a15f4f}
+
+/* Journal photo documentation */
+.journal-photo{margin-top:22px}
+.journal-photo-frame{overflow:hidden;border:1px solid var(--border);border-radius:16px;background:var(--muted)}
+.journal-photo-frame img{display:block;width:100%;max-height:480px;object-fit:contain}
+.journal-photo-frame p{padding:20px;color:var(--muted-foreground);font-size:.8rem}
+.journal-photo-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+.journal-photo-upload,.journal-photo-controls>button{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:8px 12px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--foreground);font-size:.8rem;font-weight:650;cursor:pointer}
+.journal-photo-upload input{position:absolute;width:1px;height:1px;opacity:0}
+.journal-photo-upload:has(input:disabled),.journal-photo-controls>button:disabled{opacity:.55;cursor:not-allowed}
+.journal-photo-upload:focus-within{outline:2px solid var(--ring);outline-offset:2px}
+.journal-photo-controls small{color:var(--muted-foreground);font-size:.7rem}
