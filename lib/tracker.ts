@@ -30,6 +30,7 @@ export const journalSchema = z.object({
   date: date.refine(value => value !== ''),
   mood: z.enum(['tenang', 'lelah', 'cemas', 'bangga', 'semangat']),
   content: z.string().trim().min(1).max(12000),
+  formattedContent: z.string().max(100000).optional(),
   sealed: z.boolean(),
   photo: z.object({path:z.string().min(1).max(200),name:z.string().min(1).max(160)}).strict().optional(),
 }).strict();
