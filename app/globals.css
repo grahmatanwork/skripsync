@@ -587,3 +587,15 @@ h1,h2,h3,strong{letter-spacing:-.025em}
 .journal-rich-editor:empty:before{content:attr(data-placeholder);color:var(--muted-foreground);pointer-events:none}
 .journal-rich-editor font[face="skripsync-light"],.journal-rich-editor [data-journal-light="true"],.journal-reader-content [data-journal-light="true"]{font-family:inherit;font-weight:300}
 .journal-rich-hint{display:block;margin-top:6px;color:var(--muted-foreground);font-size:.7rem}
+
+/* Compact journal editor */
+.journal-rich-label{font-size:.8rem;margin-bottom:8px}
+.journal-editor-shell{overflow:hidden;border:1px solid var(--border);border-radius:14px;background:var(--card);transition:border-color .18s,box-shadow .18s}
+.journal-editor-shell:focus-within{border-color:#8eaf95;box-shadow:0 0 0 2px rgba(100,145,112,.12)}
+.journal-format-toolbar{min-height:46px;padding:5px 9px;gap:3px;border:0;border-bottom:1px solid var(--border);border-radius:0;background:color-mix(in srgb,var(--card) 88%,var(--muted))}
+.journal-format-toolbar button{min-width:35px;height:35px;border:0;border-radius:8px;transition:background .16s,color .16s}
+.journal-format-toolbar button[aria-pressed=true]{background:var(--accent);color:var(--foreground)}
+.journal-format-toolbar button:last-child{margin-left:7px;padding:0 9px;border-left:1px solid var(--border);border-radius:0 8px 8px 0}
+.journal-rich-editor{min-height:210px;padding:16px 17px;border:0;border-radius:0;background:transparent;font-size:.95rem;line-height:1.75}
+.journal-rich-editor:focus{border:0;box-shadow:none}
+@media(max-width:767px){.journal-format-toolbar{min-height:44px}.journal-rich-editor{min-height:190px;padding:14px}}
