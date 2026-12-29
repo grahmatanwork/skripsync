@@ -608,3 +608,24 @@ h1,h2,h3,strong{letter-spacing:-.025em}
 .journal-format-toolbar button[aria-pressed=true]{background:#d6e9d8;color:#173f31;box-shadow:inset 0 0 0 1px #9bbfa5}
 [data-theme=dark] .journal-format-toolbar button[aria-pressed=true]{background:#345a47;color:#effaf0;box-shadow:inset 0 0 0 1px #658d73}
 .journal-rich-editor span[style*="font-weight: bold"]{font-weight:750!important}
+
+/* Bullet lists in journal and consultation notes. */
+.journal-format-toolbar{flex-wrap:wrap}
+.journal-format-toolbar button:last-child{margin-left:0;padding:0;border-left:0;border-radius:8px}
+.journal-format-divider{width:1px;height:24px;margin:0 4px;background:var(--border)}
+.journal-format-toolbar button:disabled{opacity:.35;cursor:default}
+.journal-format-toolbar button:disabled:hover{background:transparent}
+.journal-rich-compact .journal-rich-editor{min-height:82px;max-height:300px;padding:12px 14px;font-size:.9rem;line-height:1.65;resize:vertical}
+.journal-rich-compact .journal-format-toolbar{min-height:40px;padding:3px 7px}
+.journal-rich-compact .journal-format-toolbar button{height:34px;min-width:32px}
+.journal-rich-compact .journal-rich-label{font-size:.875rem;font-weight:500;color:#637c53}
+[data-theme=dark] .journal-rich-compact .journal-rich-label{color:#d0dfd3}
+.journal-rich-limit{display:block;margin-top:5px;font-size:.73rem;color:var(--destructive)}
+.journal-rich-editor :is(ul,ol),.journal-reader-content :is(ul,ol){display:block;padding-inline-start:1.5em;margin:.15em 0;list-style-position:outside}
+.journal-rich-editor ul,.journal-reader-content ul{list-style-type:disc}
+.journal-rich-editor ol,.journal-reader-content ol{list-style-type:decimal}
+.journal-rich-editor ul ul,.journal-reader-content ul ul{list-style-type:circle}
+.journal-rich-editor ul ul ul,.journal-reader-content ul ul ul{list-style-type:square}
+.journal-rich-editor li,.journal-reader-content li{display:list-item;margin:.12em 0;padding-inline-start:.15em}
+.journal-rich-editor li::marker,.journal-reader-content li::marker{color:currentColor}
+@media(max-width:420px){.journal-format-toolbar{gap:2px;padding-inline:5px}.journal-format-toolbar button{min-width:31px}.journal-format-divider{margin:0 2px}.journal-rich-compact .journal-format-toolbar button{min-width:30px}}

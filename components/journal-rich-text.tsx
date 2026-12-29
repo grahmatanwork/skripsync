@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Bold, Italic, Underline, Type } from 'lucide-react';
+import { Bold, Italic, Underline, Type, List, IndentIncrease, IndentDecrease } from 'lucide-react';
 
 function escapeText(value:string){return value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function cleanHtml(html:string){
@@ -13,6 +13,7 @@ function cleanHtml(html:string){
   if(['script','style','iframe','object','svg','math'].includes(tag))return '';
   const children=Array.from(node.childNodes).map(clean).join('');
   if(tag==='br')return '<br>';
+  if(tag==='ul'||tag==='ol'||tag==='li')return '<'+tag+'>'+children+'</'+tag+'>';
   if(tag==='b'||tag==='strong')return '<strong>'+children+'</strong>';
   if(tag==='i'||tag==='em')return '<em>'+children+'</em>';
   if(tag==='u')return '<u>'+children+'</u>';
@@ -36,15 +37,51 @@ function cleanHtml(html:string){
  };
  return Array.from(doc.body.childNodes).map(clean).join('');
 }
+// Keep a readable plain-text copy for cards, search, and downloads.
+function textWithBullets(root:HTMLDivElement){
+ if(!root.querySelector('ul,ol'))return root.innerText.replace(/\r/g,'');
+ let result='';
+ const boundary=()=>{if(result&&!result.endsWith('\n'))result+='\n';};
+ const walk=(node:Node,depth=0)=>{
+  if(node.nodeType===Node.TEXT_NODE){result+=node.textContent||'';return;}
+  if(node.nodeType!==Node.ELEMENT_NODE)return;
+  const el=node as HTMLElement,tag=el.tagName.toLowerCase();
+  if(tag==='br'){result+='\n';return;}
+  if(tag==='ul'||tag==='ol'){
+   boundary();
+   let index=0;
+   for(const child of Array.from(el.children)){
+    if(child.tagName==='LI'){
+     index++;
+     if(!child.textContent?.trim())continue;
+     boundary();
+     result+='  '.repeat(depth)+(tag==='ol'?index+'. ':'• ');
+     Array.from(child.childNodes).forEach(item=>walk(item,depth+1));
+     boundary();
+    }else walk(child,depth+1);
+   }
+   return;
+  }
+  const block=tag==='div'||tag==='p';
+  if(block&&!/(?:^|\n) *(?:•|\d+\.) $/.test(result))boundary();
+  Array.from(el.childNodes).forEach(child=>walk(child,depth));
+  if(block)boundary();
+ };
+ Array.from(root.childNodes).forEach(node=>walk(node));
+ return result.replace(/\r/g,'').replace(/\n$/,'');
+}
+
 export function JournalFormattedText({content,html}:{content:string;html?:string}){
  const [safe,setSafe]=useState('');
  useEffect(()=>setSafe(html?cleanHtml(html):''),[html]);
  return <div className="journal-reader-content">{safe?<div dangerouslySetInnerHTML={{__html:safe}}/>:content}</div>;
 }
-export function JournalRichEditor({id,content,html,onChange}:{id:string;content:string;html?:string;onChange:(content:string,html:string)=>void}){
+export function JournalRichEditor({id,content,html,onChange,label='Isi jurnal',placeholder='Aku merasa…',compact=false,maxLength=12000}:{id:string;content:string;html?:string;onChange:(content:string,html:string)=>void;label?:string;placeholder?:string;compact?:boolean;maxLength?:number}){
  const editor=useRef<HTMLDivElement>(null);
  const savedRange=useRef<Range|null>(null);
- const [active,setActive]=useState({bold:false,italic:false,underline:false});
+ const lastValid=useRef('');
+ const [limitReached,setLimitReached]=useState(false);
+ const [active,setActive]=useState({bold:false,italic:false,underline:false,bullet:false});
  const currentRange=()=>{
   const root=editor.current,selection=window.getSelection();
   if(!root||!selection?.rangeCount)return null;
@@ -55,12 +92,25 @@ export function JournalRichEditor({id,content,html,onChange}:{id:string;content:
   const range=currentRange();
   if(!range)return;
   savedRange.current=range.cloneRange();
-  const next={bold:document.queryCommandState('bold'),italic:document.queryCommandState('italic'),underline:document.queryCommandState('underline')};
-  setActive(previous=>previous.bold===next.bold&&previous.italic===next.italic&&previous.underline===next.underline?previous:next);
+  const next={bold:document.queryCommandState('bold'),italic:document.queryCommandState('italic'),underline:document.queryCommandState('underline'),bullet:document.queryCommandState('insertUnorderedList')};
+  setActive(previous=>previous.bold===next.bold&&previous.italic===next.italic&&previous.underline===next.underline&&previous.bullet===next.bullet?previous:next);
  };
  useEffect(()=>{document.addEventListener('selectionchange',updateActive);return()=>document.removeEventListener('selectionchange',updateActive);},[]);
- useEffect(()=>{savedRange.current=null;if(editor.current)editor.current.innerHTML=html?cleanHtml(html):escapeText(content).replace(/\n/g,'<br>');},[id]);
- const sync=()=>{const el=editor.current;if(!el)return;onChange(el.innerText.replace(/\r/g,''),cleanHtml(el.innerHTML));};
+ useEffect(()=>{
+  savedRange.current=null;setLimitReached(false);
+  if(editor.current){editor.current.innerHTML=html?cleanHtml(html):escapeText(content).replace(/\n/g,'<br>');lastValid.current=editor.current.innerHTML;}
+ },[id]);
+ const sync=()=>{
+  const el=editor.current;if(!el)return;
+  const plain=textWithBullets(el),formatted=cleanHtml(el.innerHTML);
+  if(plain.length>maxLength||formatted.length>100000){
+   el.innerHTML=lastValid.current;
+   const range=document.createRange();range.selectNodeContents(el);range.collapse(false);
+   const selection=window.getSelection();selection?.removeAllRanges();selection?.addRange(range);
+   setLimitReached(true);return;
+  }
+  lastValid.current=el.innerHTML;setLimitReached(false);onChange(plain,formatted);
+ };
  const apply=(command:string,value?:string)=>{
   const root=editor.current;
   if(!root)return;
@@ -77,20 +127,40 @@ export function JournalRichEditor({id,content,html,onChange}:{id:string;content:
   }
   // CSS formatting can override an existing light or bold run at the caret.
   // The sanitizer keeps only the supported formatting declarations.
-  document.execCommand('styleWithCSS',false,command==='fontName'?'false':'true');
+  if((command==='indent'||command==='outdent')&&!document.queryCommandState('insertUnorderedList'))return;
+  document.execCommand('styleWithCSS',false,['fontName','insertUnorderedList','indent','outdent'].includes(command)?'false':'true');
   const previous=root.innerHTML;
   document.execCommand(command,false,value);
   if(previous!==root.innerHTML)sync();
   updateActive();
  };
- return <div className="journal-rich-wrap">
-  <span className="journal-rich-label">Isi jurnal</span>
-  <div className="journal-editor-shell"><div className="journal-format-toolbar" role="toolbar" aria-label="Format tulisan jurnal">
+ return <div className={'journal-rich-wrap'+(compact?' journal-rich-compact':'')}>
+  <span className="journal-rich-label" id={id+'-label'}>{label}</span>
+  <div className="journal-editor-shell"><div className="journal-format-toolbar" role="toolbar" aria-label={"Format "+label}>
    <button type="button" onPointerDown={e=>{updateActive();e.preventDefault();}} onMouseDown={e=>e.preventDefault()} onClick={()=>apply('bold')} aria-label="Tebal" aria-pressed={active.bold} title="Tebal (Ctrl+B / ⌘B)"><Bold size={17}/></button>
    <button type="button" onPointerDown={e=>{updateActive();e.preventDefault();}} onMouseDown={e=>e.preventDefault()} onClick={()=>apply('italic')} aria-label="Miring" aria-pressed={active.italic} title="Miring (Ctrl+I / ⌘I)"><Italic size={17}/></button>
    <button type="button" onPointerDown={e=>{updateActive();e.preventDefault();}} onMouseDown={e=>e.preventDefault()} onClick={()=>apply('underline')} aria-label="Garis bawah" aria-pressed={active.underline} title="Garis bawah (Ctrl+U / ⌘U)"><Underline size={17}/></button>
    <button type="button" onPointerDown={e=>{updateActive();e.preventDefault();}} onMouseDown={e=>e.preventDefault()} onClick={()=>apply('fontName','skripsync-light')} aria-label="Tulisan ringan" title="Tulisan ringan"><Type size={17}/><small>Light</small></button>
+   <span className="journal-format-divider" aria-hidden="true"/>
+   <button type="button" onPointerDown={e=>{updateActive();e.preventDefault();}} onMouseDown={e=>e.preventDefault()} onClick={()=>apply('insertUnorderedList')} aria-label="Daftar poin" aria-keyshortcuts="Control+Shift+8 Meta+Shift+8 Control+Shift+L" aria-pressed={active.bullet} title="Daftar poin (Ctrl+Shift+8 / ⌘+Shift+8)"><List size={18}/></button>
+   <button type="button" onPointerDown={e=>{updateActive();e.preventDefault();}} onMouseDown={e=>e.preventDefault()} onClick={()=>apply('outdent')} disabled={!active.bullet} aria-label="Kurangi indentasi" title="Kurangi indentasi (Shift+Tab)"><IndentDecrease size={17}/></button>
+   <button type="button" onPointerDown={e=>{updateActive();e.preventDefault();}} onMouseDown={e=>e.preventDefault()} onClick={()=>apply('indent')} disabled={!active.bullet} aria-label="Tambah indentasi" title="Tambah indentasi (Tab)"><IndentIncrease size={17}/></button>
   </div>
-  <div ref={editor} className="journal-rich-editor" contentEditable role="textbox" aria-label="Isi jurnal" aria-multiline="true" suppressContentEditableWarning onInput={()=>{sync();updateActive();}} onSelect={updateActive} onKeyDown={event=>{if((event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&!event.nativeEvent.isComposing){const commands:Record<string,string>={b:'bold',i:'italic',u:'underline'};const command=commands[event.key.toLowerCase()];if(command){event.preventDefault();apply(command);}}}} onPaste={e=>{e.preventDefault();const text=e.clipboardData.getData('text/plain');document.execCommand('insertText',false,text);}} data-placeholder="Aku merasa…"/></div>
+  <div ref={editor} className="journal-rich-editor" contentEditable role="textbox" aria-labelledby={id+'-label'} aria-multiline="true" suppressContentEditableWarning onInput={()=>{sync();updateActive();}} onSelect={updateActive} onKeyDown={event=>{
+    if(event.nativeEvent.isComposing)return;
+    const modifier=event.ctrlKey||event.metaKey;
+    if(modifier&&!event.altKey&&event.shiftKey&&(event.code==='Digit8'||event.key==='8'||event.key==='*'||event.key.toLowerCase()==='l')){
+     event.preventDefault();apply('insertUnorderedList');return;
+    }
+    if(event.key==='Tab'&&!modifier&&!event.altKey&&document.queryCommandState('insertUnorderedList')){
+     event.preventDefault();apply(event.shiftKey?'outdent':'indent');return;
+    }
+    if(modifier&&!event.altKey&&!event.shiftKey){
+     const commands:Record<string,string>={b:'bold',i:'italic',u:'underline'};
+     const command=commands[event.key.toLowerCase()];
+     if(command){event.preventDefault();apply(command);}
+    }
+   }} onPaste={e=>{e.preventDefault();const text=e.clipboardData.getData('text/plain');document.execCommand('insertText',false,text);sync();updateActive();}} data-placeholder={placeholder}/></div>
+  {limitReached&&<small className="journal-rich-limit" role="status">Batas tulisan tercapai ({maxLength.toLocaleString('id-ID')} karakter).</small>}
  </div>;
 }
