@@ -29,18 +29,20 @@ export function JournalFormattedText({content,html}:{content:string;html?:string
 }
 export function JournalRichEditor({id,content,html,onChange}:{id:string;content:string;html?:string;onChange:(content:string,html:string)=>void}){
  const editor=useRef<HTMLDivElement>(null);
+ const [active,setActive]=useState({bold:false,italic:false,underline:false});
+ const updateActive=()=>{const selection=window.getSelection();if(!editor.current||!selection?.anchorNode||!editor.current.contains(selection.anchorNode))return;setActive({bold:document.queryCommandState('bold'),italic:document.queryCommandState('italic'),underline:document.queryCommandState('underline')});};
+ useEffect(()=>{document.addEventListener('selectionchange',updateActive);return()=>document.removeEventListener('selectionchange',updateActive);},[]);
  useEffect(()=>{if(editor.current)editor.current.innerHTML=html?cleanHtml(html):escapeText(content).replace(/\n/g,'<br>');},[id]);
  const sync=()=>{const el=editor.current;if(!el)return;onChange(el.innerText.replace(/\r/g,''),cleanHtml(el.innerHTML));};
- const apply=(command:string,value?:string)=>{editor.current?.focus();document.execCommand(command,false,value);sync();};
+ const apply=(command:string,value?:string)=>{editor.current?.focus();document.execCommand(command,false,value);sync();updateActive();};
  return <div className="journal-rich-wrap">
   <span className="journal-rich-label">Isi jurnal</span>
-  <div className="journal-format-toolbar" role="toolbar" aria-label="Format tulisan jurnal">
-   <button type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>apply('bold')} aria-label="Tebal" title="Tebal"><Bold size={17}/></button>
-   <button type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>apply('italic')} aria-label="Miring" title="Miring"><Italic size={17}/></button>
-   <button type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>apply('underline')} aria-label="Garis bawah" title="Garis bawah"><Underline size={17}/></button>
+  <div className="journal-editor-shell"><div className="journal-format-toolbar" role="toolbar" aria-label="Format tulisan jurnal">
+   <button type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>apply('bold')} aria-label="Tebal" aria-pressed={active.bold} title="Tebal (Ctrl+B / ⌘B)"><Bold size={17}/></button>
+   <button type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>apply('italic')} aria-label="Miring" aria-pressed={active.italic} title="Miring (Ctrl+I / ⌘I)"><Italic size={17}/></button>
+   <button type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>apply('underline')} aria-label="Garis bawah" aria-pressed={active.underline} title="Garis bawah (Ctrl+U / ⌘U)"><Underline size={17}/></button>
    <button type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>apply('fontName','skripsync-light')} aria-label="Tulisan ringan" title="Tulisan ringan"><Type size={17}/><small>Light</small></button>
   </div>
-  <div ref={editor} className="journal-rich-editor" contentEditable role="textbox" aria-label="Isi jurnal" aria-multiline="true" suppressContentEditableWarning onInput={sync} onPaste={e=>{e.preventDefault();const text=e.clipboardData.getData('text/plain');document.execCommand('insertText',false,text);}} data-placeholder="Aku merasa…"/>
-  <small className="journal-rich-hint">Blok teks, lalu pilih gaya tulisan.</small>
+  <div ref={editor} className="journal-rich-editor" contentEditable role="textbox" aria-label="Isi jurnal" aria-multiline="true" suppressContentEditableWarning onInput={sync} onKeyDown={event=>{if((event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&!event.nativeEvent.isComposing){const commands:Record<string,string>={b:'bold',i:'italic',u:'underline'};const command=commands[event.key.toLowerCase()];if(command){event.preventDefault();apply(command);}}}} onPaste={e=>{e.preventDefault();const text=e.clipboardData.getData('text/plain');document.execCommand('insertText',false,text);}} data-placeholder="Aku merasa…"/></div>
  </div>;
 }
