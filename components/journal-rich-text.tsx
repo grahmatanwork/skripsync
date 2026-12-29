@@ -71,6 +71,41 @@ function textWithBullets(root:HTMLDivElement){
  return result.replace(/\r/g,'').replace(/\n$/,'');
 }
 
+// Recognize a hyphen at the start of a paragraph or a line after <br>.
+function bulletTrigger(root:HTMLDivElement,range:Range,afterSpace:boolean){
+ if(!range.collapsed)return null;
+ let node=range.startContainer,offset=range.startOffset;
+ // Some mobile browsers keep the caret at an element boundary.
+ if(node.nodeType===Node.ELEMENT_NODE&&offset>0){
+  node=node.childNodes[offset-1];
+  while(node?.lastChild)node=node.lastChild;
+  offset=node?.textContent?.length||0;
+ }
+ if(!node||node.nodeType!==Node.TEXT_NODE)return null;
+ const parent=node.parentElement;
+ if(!parent||parent.closest('li'))return null;
+ const before=(node.textContent||'').slice(0,offset);
+ const trigger=afterSpace?before.match(/-[ \u00a0]$/):before.match(/-$/);
+ if(!trigger)return null;
+ const marker=range.cloneRange();
+ marker.setEnd(node,offset);
+ marker.setStart(node,offset-trigger[0].length);
+ const block=parent.closest('div,p');
+ const lineRoot=block&&root.contains(block)?block:root;
+ const prefix=document.createRange();
+ prefix.selectNodeContents(lineRoot);
+ prefix.setEnd(marker.startContainer,marker.startOffset);
+ // Previous paragraphs and hard line breaks end the current logical line.
+ const lastLine=(node:Node):string=>{
+  if(node.nodeType===Node.TEXT_NODE)return node.textContent||'';
+  const tag=(node as Element).tagName;
+  if(tag==='BR'||tag==='DIV'||tag==='P'||tag==='UL'||tag==='OL')return '\n';
+  return Array.from(node.childNodes).map(lastLine).join('');
+ };
+ if(lastLine(prefix.cloneContents()).split('\n').at(-1)?.trim())return null;
+ return marker;
+}
+
 export function JournalFormattedText({content,html}:{content:string;html?:string}){
  const [safe,setSafe]=useState('');
  useEffect(()=>setSafe(html?cleanHtml(html):''),[html]);
@@ -80,6 +115,7 @@ export function JournalRichEditor({id,content,html,onChange,label='Isi jurnal',p
  const editor=useRef<HTMLDivElement>(null);
  const savedRange=useRef<Range|null>(null);
  const lastValid=useRef('');
+ const autoFormatting=useRef(false);
  const [limitReached,setLimitReached]=useState(false);
  const [active,setActive]=useState({bold:false,italic:false,underline:false,bullet:false});
  const currentRange=()=>{
@@ -134,6 +170,30 @@ export function JournalRichEditor({id,content,html,onChange,label='Isi jurnal',p
   if(previous!==root.innerHTML)sync();
   updateActive();
  };
+ const autoBullet=(afterSpace:boolean)=>{
+  const root=editor.current,range=currentRange();
+  if(!root||!range||autoFormatting.current||document.queryCommandState('insertUnorderedList'))return false;
+  const marker=bulletTrigger(root,range,afterSpace);
+  const selection=window.getSelection();
+  if(!marker||!selection)return false;
+  const original=marker.toString();
+  autoFormatting.current=true;
+  try{
+   selection.removeAllRanges();selection.addRange(marker);
+   if(!document.execCommand('delete',false)){
+    selection.collapseToEnd();return false;
+   }
+   document.execCommand('styleWithCSS',false,'false');
+   if(!document.execCommand('insertUnorderedList',false)){
+    document.execCommand('insertText',false,original);
+    return false;
+   }
+   return true;
+  }finally{
+   autoFormatting.current=false;
+   sync();updateActive();
+  }
+ };
  return <div className={'journal-rich-wrap'+(compact?' journal-rich-compact':'')}>
   <span className="journal-rich-label" id={id+'-label'}>{label}</span>
   <div className="journal-editor-shell"><div className="journal-format-toolbar" role="toolbar" aria-label={"Format "+label}>
@@ -142,13 +202,14 @@ export function JournalRichEditor({id,content,html,onChange,label='Isi jurnal',p
    <button type="button" onPointerDown={e=>{updateActive();e.preventDefault();}} onMouseDown={e=>e.preventDefault()} onClick={()=>apply('underline')} aria-label="Garis bawah" aria-pressed={active.underline} title="Garis bawah (Ctrl+U / ⌘U)"><Underline size={17}/></button>
    <button type="button" onPointerDown={e=>{updateActive();e.preventDefault();}} onMouseDown={e=>e.preventDefault()} onClick={()=>apply('fontName','skripsync-light')} aria-label="Tulisan ringan" title="Tulisan ringan"><Type size={17}/><small>Light</small></button>
    <span className="journal-format-divider" aria-hidden="true"/>
-   <button type="button" onPointerDown={e=>{updateActive();e.preventDefault();}} onMouseDown={e=>e.preventDefault()} onClick={()=>apply('insertUnorderedList')} aria-label="Daftar poin" aria-keyshortcuts="Control+Shift+8 Meta+Shift+8 Control+Shift+L" aria-pressed={active.bullet} title="Daftar poin (Ctrl+Shift+8 / ⌘+Shift+8)"><List size={18}/></button>
+   <button type="button" onPointerDown={e=>{updateActive();e.preventDefault();}} onMouseDown={e=>e.preventDefault()} onClick={()=>apply('insertUnorderedList')} aria-label="Daftar poin" aria-keyshortcuts="Control+Shift+8 Meta+Shift+8 Control+Shift+L" aria-pressed={active.bullet} title="Daftar poin (ketik - lalu spasi, atau Ctrl+Shift+8)"><List size={18}/></button>
    <button type="button" onPointerDown={e=>{updateActive();e.preventDefault();}} onMouseDown={e=>e.preventDefault()} onClick={()=>apply('outdent')} disabled={!active.bullet} aria-label="Kurangi indentasi" title="Kurangi indentasi (Shift+Tab)"><IndentDecrease size={17}/></button>
    <button type="button" onPointerDown={e=>{updateActive();e.preventDefault();}} onMouseDown={e=>e.preventDefault()} onClick={()=>apply('indent')} disabled={!active.bullet} aria-label="Tambah indentasi" title="Tambah indentasi (Tab)"><IndentIncrease size={17}/></button>
   </div>
-  <div ref={editor} className="journal-rich-editor" contentEditable role="textbox" aria-labelledby={id+'-label'} aria-multiline="true" suppressContentEditableWarning onInput={()=>{sync();updateActive();}} onSelect={updateActive} onKeyDown={event=>{
+  <div ref={editor} className="journal-rich-editor" contentEditable role="textbox" aria-labelledby={id+'-label'} aria-multiline="true" suppressContentEditableWarning onInput={event=>{if(autoFormatting.current)return;const input=event.nativeEvent as InputEvent;if(input.inputType==='insertText'&&!input.isComposing&&(input.data===' '||input.data==='\u00a0'||input.data===null)&&autoBullet(true))return;sync();updateActive();}} onSelect={updateActive} onKeyDown={event=>{
     if(event.nativeEvent.isComposing)return;
     const modifier=event.ctrlKey||event.metaKey;
+    if(event.key===' '&&!modifier&&!event.altKey&&autoBullet(false)){event.preventDefault();return;}
     if(modifier&&!event.altKey&&event.shiftKey&&(event.code==='Digit8'||event.key==='8'||event.key==='*'||event.key.toLowerCase()==='l')){
      event.preventDefault();apply('insertUnorderedList');return;
     }
