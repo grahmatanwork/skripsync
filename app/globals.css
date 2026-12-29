@@ -599,3 +599,12 @@ h1,h2,h3,strong{letter-spacing:-.025em}
 .journal-rich-editor{min-height:210px;padding:16px 17px;border:0;border-radius:0;background:transparent;font-size:.95rem;line-height:1.75}
 .journal-rich-editor:focus{border:0;box-shadow:none}
 @media(max-width:767px){.journal-format-toolbar{min-height:44px}.journal-rich-editor{min-height:190px;padding:14px}}
+
+/* Journal text weights must be distinct in the editor and reader. */
+.journal-rich-editor,.journal-reader-content{font-weight:400}
+.journal-rich-editor :is(b,strong),.journal-reader-content :is(b,strong){font-weight:750}
+.journal-rich-editor :is(i,em),.journal-reader-content :is(i,em){font-style:italic}
+.journal-rich-editor u,.journal-reader-content u{text-decoration:underline}
+.journal-format-toolbar button[aria-pressed=true]{background:#d6e9d8;color:#173f31;box-shadow:inset 0 0 0 1px #9bbfa5}
+[data-theme=dark] .journal-format-toolbar button[aria-pressed=true]{background:#345a47;color:#effaf0;box-shadow:inset 0 0 0 1px #658d73}
+.journal-rich-editor span[style*="font-weight: bold"]{font-weight:750!important}
