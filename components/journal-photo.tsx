@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 
 const BUCKET='journal-photos';
 type Photo={path:string;name:string};
-export function JournalPhoto({photo,editable=false,disabled=false,onChange}:{photo?:Photo;editable?:boolean;disabled?:boolean;onChange?:(photo:Photo|null)=>Promise<boolean>}){
+export function JournalPhoto({photo,editable=false,disabled=false,onBusyChange,onChange}:{photo?:Photo;editable?:boolean;disabled?:boolean;onBusyChange?:(busy:boolean)=>void;onChange?:(photo:Photo|null)=>Promise<boolean>}){
  const [url,setUrl]=useState(''),[error,setError]=useState(false),[busy,setBusy]=useState(false);
  useEffect(()=>{let active=true;setUrl('');setError(false);if(photo?.path)createClient().storage.from(BUCKET).createSignedUrl(photo.path,3600).then(({data,error})=>{if(active){setUrl(data?.signedUrl||'');setError(!!error);}});return()=>{active=false;};},[photo?.path]);
  async function upload(file:File){
@@ -14,7 +14,7 @@ export function JournalPhoto({photo,editable=false,disabled=false,onChange}:{pho
   const extensions:Record<string,string>={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
   if(!extensions[file.type]){toast.error('Pilih foto JPG, PNG, atau WebP.');return;}
   if(file.size>10*1024*1024||file.size===0){toast.error('Ukuran foto maksimal 10 MB.');return;}
-  setBusy(true);
+  setBusy(true);onBusyChange?.(true);
   const client=createClient();let uploadedPath='';
   try{
    const {data,error}=await client.auth.getUser();if(error||!data.user)throw new Error('Sesi login berakhir. Silakan masuk kembali.');
@@ -26,12 +26,12 @@ export function JournalPhoto({photo,editable=false,disabled=false,onChange}:{pho
    if(photo?.path){const cleanup=await client.storage.from(BUCKET).remove([photo.path]);if(cleanup.error)toast.error('Foto baru tersimpan, tetapi foto lama belum berhasil dibersihkan.');}
    uploadedPath='';toast.success('Foto jurnal tersimpan.');
   }catch(e){if(uploadedPath)await client.storage.from(BUCKET).remove([uploadedPath]);toast.error(e instanceof Error?e.message:'Foto belum berhasil disimpan.');}
-  finally{setBusy(false);}
+  finally{setBusy(false);onBusyChange?.(false);}
  }
  async function remove(){
-  if(!photo||!onChange||busy)return;setBusy(true);
+  if(!photo||!onChange||busy)return;setBusy(true);onBusyChange?.(true);
   try{const saved=await onChange(null);if(!saved)throw new Error('Foto belum berhasil dilepas dari jurnal.');const {error}=await createClient().storage.from(BUCKET).remove([photo.path]);if(error)toast.error('Foto dilepas dari jurnal, tetapi file belum berhasil dibersihkan.');else toast.success('Foto jurnal dihapus.');}
-  catch(e){toast.error(e instanceof Error?e.message:'Foto belum berhasil dihapus.');}finally{setBusy(false);}
+  catch(e){toast.error(e instanceof Error?e.message:'Foto belum berhasil dihapus.');}finally{setBusy(false);onBusyChange?.(false);}
  }
  if(!photo&&!editable)return null;
  return <section className="journal-photo" aria-label="Dokumentasi foto">
